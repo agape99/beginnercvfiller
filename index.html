@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starter Project Builder</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root { --bg:#0b1020; --panel:#121a2a; --soft:#1d2a42; --text:#e7edf7; --muted:#93a6c8; --accent:#38bdf8; --line:#2a3a59; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, Arial, sans-serif; background: radial-gradient(circle at top left, #111a31, #060a14 65%); color: var(--text); }
+    .app { max-width: 1400px; margin: 0 auto; padding: 24px; min-height: 100vh; }
+    .card { background: rgba(18,26,42,.92); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+    .hidden { display: none !important; }
+    h1,h2,h3 { margin: 0; }
+    p { color: var(--muted); }
+    .btn { border: 1px solid var(--line); color: var(--text); background: #132037; border-radius: 10px; padding: 10px 14px; font-weight: 600; cursor: pointer; }
+    .btn.primary { background: var(--accent); color: #062032; border-color: transparent; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .start { display: grid; place-items: center; min-height: calc(100vh - 48px); }
+    .start .card { width: min(700px, 100%); text-align: center; padding: 32px; }
+    .flow { display: grid; gap: 14px; }
+    .section-title { margin-bottom: 4px; }
+    .section-subtitle { margin: 0 0 12px; font-size: 14px; }
+    .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap: 10px; }
+    .choice { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #111b2f; cursor: pointer; }
+    .choice.active { border-color: var(--accent); background: rgba(56,189,248,.08); }
+    .choice-preview { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #0b1324; min-height: 84px; }
+    .mini-calc { border: 1px solid #3a4b6d; border-radius: 10px; padding: 8px; }
+    .mini-display { height: 16px; border-radius: 6px; background: #1e293b; margin-bottom: 6px; }
+    .mini-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .mini-buttons span { height: 14px; border-radius: 4px; background: #334155; display: block; }
+    .editor-layout { display: grid; grid-template-columns: 1fr 300px; gap: 12px; margin-top: 12px; }
+    .preview { border: 1px solid var(--line); border-radius: 12px; min-height: 460px; display: grid; place-items: center; background: #0d1425; padding: 16px; }
+    .prop label { display: block; font-size: 12px; margin: 8px 0 6px; color: var(--muted); }
+    .prop input, .prop select { width: 100%; border: 1px solid var(--line); background: #0f1a2d; color: var(--text); border-radius: 9px; padding: 10px; }
+    .calculator { width: min(340px, 100%); background: #0a0f1a; border-radius: 20px; padding: 16px; border: 2px solid var(--line); }
+    .calc-title { text-align: center; font-weight: 700; margin-bottom: 12px; cursor: pointer; }
+    .calc-display { background: #06090f; border-radius: 12px; padding: 14px; text-align: right; font-size: 28px; margin-bottom: 12px; cursor: pointer; border: 1px solid transparent; }
+    .calc-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .calc-btn { padding: 16px 0; border: 0; font-weight: 700; cursor: pointer; background: #1d293f; color: #f1f5f9; }
+    .selectable.selected { outline: 2px solid var(--accent); }
+    @media (max-width: 1100px) { .editor-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section id="startScreen" class="start">
+      <div class="card">
+        <h1>Yazilimci Icin Starter Project Builder</h1>
+        <p>Ugrasmak istemedigin baslangic projelerini sec, adim adim ozellestir, kodu ZIP olarak indir.</p>
+        <button id="startBtn" class="btn primary">Olusturmaya Basla</button>
+      </div>
+    </section>
+
+    <section id="flowScreen" class="flow hidden">
+      <article class="card" id="projectSection">
+        <h2 class="section-title">1) Proje</h2>
+        <p class="section-subtitle">Bu surumde sadece Hesap Makinesi starter var.</p>
+        <div id="projectContent"></div>
+      </article>
+
+      <article class="card" id="settingsSection">
+        <h2 class="section-title">2) Teknoloji ve Stil</h2>
+        <p class="section-subtitle">Kartlardan sec ve asagi kaydirarak duzenlemeye gec.</p>
+        <div id="techContent"></div>
+        <div id="themeContent" style="margin-top:12px;"></div>
+        <div id="shapeContent" style="margin-top:12px;"></div>
+      </article>
+
+      <article class="card" id="editorSection">
+        <h2 class="section-title">3) Canva Benzeri Duzenleyici</h2>
+        <p class="section-subtitle">Onizleme uzerine tikla, sag panelden secili bolumu duzenle.</p>
+        <div id="editorContent"></div>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      projectType: "calculator",
+      tech: "vanilla",
+      theme: "dark",
+      buttonShape: "rounded",
+      selectedElement: "title",
+      calculator: {
+        title: "Hesap Makinesi",
+        titleColor: "#e2e8f0",
+        displayColor: "#06090f",
+        displayTextColor: "#e2e8f0",
+        buttonColor: "#1d293f",
+        buttonTextColor: "#f1f5f9",
+        containerColor: "#0a0f1a",
+        accentColor: "#38bdf8",
+        radius: 12
+      }
+    };
+
+    const dom = {
+      startScreen: document.getElementById("startScreen"),
+      flowScreen: document.getElementById("flowScreen"),
+      startBtn: document.getElementById("startBtn"),
+      projectContent: document.getElementById("projectContent"),
+      techContent: document.getElementById("techContent"),
+      themeContent: document.getElementById("themeContent"),
+      shapeContent: document.getElementById("shapeContent"),
+      editorContent: document.getElementById("editorContent"),
+      projectSection: document.getElementById("projectSection")
+    };
+
+    function renderChoices(list, current, onSelect) {
+      const wrap = document.createElement("div");
+      wrap.className = "choice-grid";
+      list.forEach((item) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `choice ${current === item.value ? "active" : ""}`;
+        card.innerHTML = `<strong>${item.label}</strong><br><small style="color:#93a6c8">${item.desc}</small>${item.preview ? `<div class="choice-preview">${item.preview}</div>` : ""}`;
+        card.onclick = () => { onSelect(item.value); render(); };
+        wrap.appendChild(card);
+      });
+      return wrap;
+    }
+
+    function calculatorPreviewHtml() {
+      const shapeRadius = state.buttonShape === "rounded" ? `${state.calculator.radius}px` : state.buttonShape === "pill" ? "999px" : "0px";
+      return `
+        <div class="calculator selectable ${state.selectedElement === "container" ? "selected" : ""}" data-part="container" style="border-color:${state.calculator.accentColor};background:${state.calculator.containerColor}">
+          <div class="calc-title selectable ${state.selectedElement === "title" ? "selected" : ""}" data-part="title" style="color:${state.calculator.titleColor}">${state.calculator.title}</div>
+          <div class="calc-display selectable ${state.selectedElement === "display" ? "selected" : ""}" data-part="display" style="background:${state.calculator.displayColor};color:${state.calculator.displayTextColor}">128</div>
+          <div class="calc-buttons selectable ${state.selectedElement === "buttons" ? "selected" : ""}" data-part="buttons">
+            ${["7","8","9","/","4","5","6","*","1","2","3","-","0","C","=","+"].map((v)=>`<button class="calc-btn" style="background:${state.calculator.buttonColor};color:${state.calculator.buttonTextColor};border-radius:${shapeRadius}">${v}</button>`).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function getElementSpecificControls() {
+      if (state.selectedElement === "title") {
+        return `
+          <label>Baslik Metni</label>
+          <input id="titleInput" value="${state.calculator.title}" />
+          <label>Baslik Rengi</label>
+          <input id="titleColorInput" type="color" value="${state.calculator.titleColor}" />
+        `;
+      }
+
+      if (state.selectedElement === "display") {
+        return `
+          <label>Ekran Rengi</label>
+          <input id="displayInput" type="color" value="${state.calculator.displayColor}" />
+          <label>Ekran Yazi Rengi</label>
+          <input id="displayTextInput" type="color" value="${state.calculator.displayTextColor}" />
+        `;
+      }
+
+      if (state.selectedElement === "buttons") {
+        return `
+          <label>Buton Rengi</label>
+          <input id="buttonInput" type="color" value="${state.calculator.buttonColor}" />
+          <label>Buton Yazi Rengi</label>
+          <input id="buttonTextInput" type="color" value="${state.calculator.buttonTextColor}" />
+          <label>Kose Yumusatma</label>
+          <input id="radiusInput" type="range" min="0" max="24" value="${state.calculator.radius}" />
+        `;
+      }
+
+      return `
+        <label>Kasa Arkaplan</label>
+        <input id="containerInput" type="color" value="${state.calculator.containerColor}" />
+        <label>Vurgu (Cerceve) Rengi</label>
+        <input id="accentInput" type="color" value="${state.calculator.accentColor}" />
+      `;
+    }
+
+    function renderEditor(target) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "editor-layout";
+      wrapper.innerHTML = `
+        <div class="preview" id="previewArea">${calculatorPreviewHtml()}</div>
+        <div class="prop card">
+          <h3>Ozellikler</h3>
+          <p style="margin:6px 0 8px;font-size:12px;">Onizleme uzerinden bir alan sec, ayarlar otomatik degissin.</p>
+          <label>Secili Bolum</label>
+          <select id="selectedElement">
+            <option value="title">Baslik</option>
+            <option value="display">Ekran</option>
+            <option value="buttons">Tuslar</option>
+            <option value="container">Kasa</option>
+          </select>
+          ${getElementSpecificControls()}
+          <button id="downloadBtn" class="btn primary" style="width:100%;margin-top:14px;">Projeyi Indir (.zip)</button>
+        </div>
+      `;
+      target.innerHTML = "";
+      target.appendChild(wrapper);
+
+      wrapper.querySelectorAll(".selectable").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          const part = e.target.closest("[data-part]")?.dataset.part;
+          if (!part) return;
+          state.selectedElement = part;
+          render();
+        });
+      });
+
+      document.getElementById("selectedElement").value = state.selectedElement;
+      document.getElementById("selectedElement").onchange = (e) => { state.selectedElement = e.target.value; render(); };
+      const titleInput = document.getElementById("titleInput");
+      if (titleInput) titleInput.oninput = (e) => { state.calculator.title = e.target.value; render(); };
+
+      const titleColorInput = document.getElementById("titleColorInput");
+      if (titleColorInput) titleColorInput.onchange = (e) => { state.calculator.titleColor = e.target.value; render(); };
+
+      const displayInput = document.getElementById("displayInput");
+      if (displayInput) displayInput.onchange = (e) => { state.calculator.displayColor = e.target.value; render(); };
+
+      const displayTextInput = document.getElementById("displayTextInput");
+      if (displayTextInput) displayTextInput.onchange = (e) => { state.calculator.displayTextColor = e.target.value; render(); };
+
+      const buttonInput = document.getElementById("buttonInput");
+      if (buttonInput) buttonInput.onchange = (e) => { state.calculator.buttonColor = e.target.value; render(); };
+
+      const buttonTextInput = document.getElementById("buttonTextInput");
+      if (buttonTextInput) buttonTextInput.onchange = (e) => { state.calculator.buttonTextColor = e.target.value; render(); };
+
+      const radiusInput = document.getElementById("radiusInput");
+      if (radiusInput) radiusInput.oninput = (e) => { state.calculator.radius = Number(e.target.value); render(); };
+
+      const containerInput = document.getElementById("containerInput");
+      if (containerInput) containerInput.onchange = (e) => { state.calculator.containerColor = e.target.value; render(); };
+
+      const accentInput = document.getElementById("accentInput");
+      if (accentInput) accentInput.onchange = (e) => { state.calculator.accentColor = e.target.value; render(); };
+      document.getElementById("downloadBtn").onclick = downloadZip;
+    }
+
+    function render() {
+      dom.projectContent.innerHTML = "";
+      dom.techContent.innerHTML = "";
+      dom.themeContent.innerHTML = "";
+      dom.shapeContent.innerHTML = "";
+
+      dom.projectContent.appendChild(renderChoices([
+        {
+          value: "calculator",
+          label: "Hesap Makinesi",
+          desc: "Baslangic duzeyi, direkt calisan starter",
+          preview: `<div class="mini-calc"><div class="mini-display"></div><div class="mini-buttons">${Array.from({length: 8}).map(() => "<span></span>").join("")}</div></div>`
+        }
+      ], state.projectType, (value) => state.projectType = value));
+
+      dom.techContent.appendChild(renderChoices([
+        {
+          value: "vanilla",
+          label: "Vanilla HTML/CSS/JS",
+          desc: "Kurulumsuz, direkt acilir",
+          preview: `<div class="mini-calc"><div class="mini-display"></div><div class="mini-buttons">${Array.from({length: 8}).map(() => "<span></span>").join("")}</div></div>`
+        },
+        {
+          value: "react",
+          label: "React Baslangici",
+          desc: "Bilesen temelli klasor yapisi",
+          preview: `<div style="font-size:12px;color:#93a6c8"><strong style="color:#e2e8f0">src/</strong><br/>- components/<br/>- App.jsx<br/>- main.jsx</div>`
+        },
+        {
+          value: "next",
+          label: "Next.js Baslangici",
+          desc: "App Router tabanli iskelet",
+          preview: `<div style="font-size:12px;color:#93a6c8"><strong style="color:#e2e8f0">app/</strong><br/>- page.tsx<br/>- layout.tsx<br/>- globals.css</div>`
+        }
+      ], state.tech, (value) => state.tech = value));
+
+      dom.themeContent.appendChild(renderChoices([
+        {
+          value: "dark",
+          label: "Dark Theme",
+          desc: "Koyu tema",
+          preview: `<div style="height:56px;border-radius:8px;background:#0f172a;border:1px solid #334155;"></div>`
+        },
+        {
+          value: "light",
+          label: "Light Theme",
+          desc: "Acik tema",
+          preview: `<div style="height:56px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;"></div>`
+        }
+      ], state.theme, (value) => state.theme = value));
+
+      dom.shapeContent.appendChild(renderChoices([
+        {
+          value: "rounded",
+          label: "Rounded Button",
+          desc: "Yumusak koseler",
+          preview: `<div style="display:flex;gap:8px;"><span style="display:block;width:40px;height:18px;border-radius:6px;background:#334155;"></span><span style="display:block;width:40px;height:18px;border-radius:6px;background:#334155;"></span></div>`
+        },
+        {
+          value: "pill",
+          label: "Pill Button",
+          desc: "Tam yuvarlak",
+          preview: `<div style="display:flex;gap:8px;"><span style="display:block;width:40px;height:18px;border-radius:999px;background:#334155;"></span><span style="display:block;width:40px;height:18px;border-radius:999px;background:#334155;"></span></div>`
+        },
+        {
+          value: "square",
+          label: "Square Button",
+          desc: "Keskin koseler",
+          preview: `<div style="display:flex;gap:8px;"><span style="display:block;width:40px;height:18px;border-radius:0;background:#334155;"></span><span style="display:block;width:40px;height:18px;border-radius:0;background:#334155;"></span></div>`
+        }
+      ], state.buttonShape, (value) => state.buttonShape = value));
+
+      renderEditor(dom.editorContent);
+    }
+
+    function projectFiles() {
+      const bg = state.theme === "dark" ? "#0a0f1a" : "#f8fafc";
+      const text = state.theme === "dark" ? "#e2e8f0" : "#0f172a";
+      const radius = state.buttonShape === "rounded" ? `${state.calculator.radius}px` : state.buttonShape === "pill" ? "999px" : "0px";
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${state.projectType}</title><link rel="stylesheet" href="./style.css"></head><body><main class="app"><h1>${state.calculator.title}</h1><div id="display">0</div><div class="grid">${["7","8","9","/","4","5","6","*","1","2","3","-","0","C","=","+"].map((k)=>`<button>${k}</button>`).join("")}</div></main><script src="./script.js"><\/script></body></html>`;
+      const css = `body{margin:0;font-family:Arial,sans-serif;background:${bg};color:${text};display:grid;place-items:center;min-height:100vh}.app{width:min(360px,100%);padding:16px;border:2px solid ${state.calculator.accentColor};border-radius:16px;background:${state.calculator.containerColor}}h1{text-align:center;color:${state.calculator.titleColor}}#display{background:${state.calculator.displayColor};color:${state.calculator.displayTextColor};padding:14px;border-radius:10px;text-align:right;margin-bottom:10px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}button{padding:14px 0;background:${state.calculator.buttonColor};color:${state.calculator.buttonTextColor};border:0;border-radius:${radius};font-weight:700;cursor:pointer}`;
+      const js = `const display=document.getElementById('display');let current='';document.querySelectorAll('button').forEach((b)=>b.onclick=()=>{const v=b.textContent;if(v==='C'){current='';display.textContent='0';return;}if(v==='='){try{current=String(eval(current||'0'));}catch{current='Err';}display.textContent=current;return;}current+=v;display.textContent=current;});`;
+      return { html, css, js };
+    }
+
+    async function downloadZip() {
+      const zip = new JSZip();
+      const files = projectFiles();
+      zip.file("index.html", files.html);
+      zip.file("style.css", files.css);
+      zip.file("script.js", files.js);
+      zip.file("README.md", `# ${state.projectType} starter\nTech: ${state.tech}\nTheme: ${state.theme}\n`);
+      const blob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${state.projectType}-starter.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    dom.startBtn.onclick = () => {
+      dom.startScreen.classList.add("hidden");
+      dom.flowScreen.classList.remove("hidden");
+      render();
+      dom.projectSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+  </script>
+</body>
+</html>
